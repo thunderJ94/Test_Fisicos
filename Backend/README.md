@@ -1,144 +1,98 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Test Físicos · Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST del **Sistema de Seguimiento de Test Físicos**, construida con **NestJS 12**, **TypeORM** y **PostgreSQL**. Todas las rutas llevan el prefijo `/api`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+> La guía completa (instalación, Docker, despliegue, seguridad, solución de problemas) está en el [README principal](../README.md). Este archivo resume lo propio del backend.
 
-## Description
+## Requisitos
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js **≥ 22.12.0** (`engines` de `package.json`). El proyecto es ESM (`"type": "module"`).
+- Una base PostgreSQL accesible.
+- Un widget de Cloudflare Turnstile (la **Secret Key** va en `TURNSTILE_SECRET_KEY`).
 
-## Project setup
+## Puesta en marcha
+
+Ejecuta todo desde la carpeta `Backend/`.
 
 ```bash
-$ npm install
+cp .env.example .env          # edita los valores (ver README principal, sección 6)
+npm ci                        # instala dependencias
+npm run build                 # compila a dist/
+npm run migration:run         # aplica las migraciones de TypeORM
+npm run start:dev             # desarrollo con recarga → http://localhost:3000/api
 ```
 
-## Compile and run the project
+> `.env.example` trae `NODE_ENV=production`. Para trabajar en local cambia a `NODE_ENV=development` (permite PostgreSQL local sin TLS y activa la documentación por defecto). Comprueba el servicio con `GET http://localhost:3000/api/health`.
 
-```bash
-# development
-$ npm run start
+## Scripts
 
-# watch mode
-$ npm run start:dev
+| Comando | Descripción |
+|---|---|
+| `npm run build` | Compila con `nest build` a `dist/` |
+| `npm run start` / `start:dev` / `start:debug` | Inicia con Nest (normal / recarga / depuración) |
+| `npm run start:prod` | Ejecuta `node dist/main.js` (requiere haber compilado) |
+| `npm run migration:run` | Aplica migraciones pendientes (`node dist/database/migrate.js up`) |
+| `npm run migration:show` | Indica si la base está al día |
+| `npm run migration:revert` | Revierte la última migración |
+| `npm test` / `test:watch` / `test:cov` | Pruebas unitarias con Vitest / modo watch / cobertura |
+| `npm run test:e2e` | Pruebas E2E (solo existe una plantilla; ver README principal, sección 14) |
+| `npm run lint` | `oxlint --type-aware src/ test/` |
+| `npm run format` | Prettier (reescribe `src` y `test`) |
+| `npm run deploy` | `nest deploy` (Mau de NestJS). No forma parte del procedimiento documentado ni verificado |
 
-# production mode
-$ npm run start:prod
+## Variables de entorno
+
+Definidas en `.env.example` y validadas al arrancar en `src/config/env.validation.ts`. En producción el servidor **no arranca** si falta algo crítico.
+
+| Variable | Obligatoria | Resumen |
+|---|---|---|
+| `NODE_ENV` | No (`development`) | `development`, `production` o `test` |
+| `PORT` | No (`3000`) | Puerto de escucha |
+| `DATABASE_URL` | Sí en producción | Cadena PostgreSQL (**secreto**) |
+| `RUN_MIGRATIONS` | No | `true` aplica migraciones al arrancar |
+| `JWT_SECRET` | Sí | Firma de tokens (**secreto**; ≥ 32 caracteres en producción) |
+| `JWT_EXPIRES_IN` | No (`1h`) | Vigencia del token |
+| `FRONTEND_URL` | Sí en producción | Origen permitido por CORS |
+| `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_NOMBRE` | Solo si no existe un ADMIN | Administrador inicial (`ADMIN_PASSWORD` es **secreto**) |
+| `TURNSTILE_SECRET_KEY` | Sí en producción | Secret Key privada de Turnstile |
+| `TURNSTILE_EXPECTED_HOSTNAME` | Recomendada | Hostname del frontend (sin protocolo ni puerto) |
+| `ENABLE_API_DOCS`, `DOCS_USER`, `DOCS_PASSWORD` | Opcionales | Swagger/Scalar; `DOCS_PASSWORD` obligatoria si se activan en producción |
+
+Soportadas por el código pero ausentes en `.env.example`: `DATABASE_URL_UNPOOLED`, `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`, `DB_SSL`, `DB_SSL_CA`, `DB_POOL_MAX`, `CORS_ORIGINS`, `TRUST_PROXY`, `TURNSTILE_EXPECTED_ACTION`, `RATE_LIMIT_GENERAL_MAX`, `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_FALLOS_MAX`. Su detalle está en la [sección 6.1 del README principal](../README.md#61-backend--backendenv).
+
+**Nunca subas `.env` al repositorio.**
+
+## Base de datos y migraciones
+
+- `synchronize` está **desactivado**: el esquema solo cambia con migraciones.
+- Migraciones **vigentes**: `src/database/migrations/` (`BaselineEsquema` y `AuditoriaLogsAcceso`). Si añades una, agrégala también a la lista `MIGRACIONES` de `src/database/migrations/index.ts`.
+- `Backend/migrations/*.sql` son **históricos**: ya están incorporados en la migración base y **no hay que ejecutarlos** (ver `migrations/README.md`).
+- TLS: el certificado siempre se verifica; en producción el TLS es obligatorio.
+- Al arrancar se siembran los roles, los tipos de test (Rockport y Cooper) y el administrador inicial si aún no existe ninguno.
+
+## Docker
+
+`Dockerfile` en dos etapas (`node:22-bookworm-slim`): compila y luego ejecuta `node dist/main.js` exponiendo el puerto 3000. Desde la raíz del repositorio se levanta junto al frontend con `docker compose up -d --build`; ver la [sección 9 del README principal](../README.md#9-ejecución-con-docker-compose). Para migrar dentro de Docker: `docker compose run --rm backend npm run migration:run`.
+
+## Documentación de la API
+
+Con `ENABLE_API_DOCS=true` (por defecto activa fuera de producción): Swagger UI en `/docs` y Scalar en `/reference` (sin el prefijo `/api`). En producción exigen Basic Auth (`DOCS_USER`/`DOCS_PASSWORD`).
+
+## Estructura de `src/`
+
+```text
+src/
+├── main.ts / app.module.ts
+├── auth/            # login, JWT, guards, roles, Turnstile, rate limit, auditoría, recuperación
+├── config/          # validación de entorno, BD/TLS, CORS, proxy
+├── common/          # control de acceso por datos, cabeceras, Basic Auth de docs, PDF, reglas
+├── database/        # data-source, migrate.ts y migraciones TypeORM
+├── profesores/  estudiantes/  cursos/  rol/  tipo-test/
+├── sala-test/  participaciones-test/  calculos/
+├── estadisticas/  consultas/  insignias/
+└── health/          # GET /api/health y /api/health/live
 ```
 
-## Run tests
+## Seguridad
 
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
-
-
-## Configuración del acceso interno y Cloudflare Turnstile
-
-1. Copia `.env.example` a `.env` y completa PostgreSQL, `JWT_SECRET`, `ADMIN_USER`, `ADMIN_PASSWORD` y `ADMIN_NOMBRE` con valores propios. No compartas ni subas `.env` al repositorio. Si ya existe una cuenta ADMIN en la base de datos se conserva sin cambios y `ADMIN_USER`/`ADMIN_PASSWORD` se ignoran; si no existe y NODE_ENV=production, las credenciales son obligatorias y la contraseña debe cumplir la política o el servidor no arranca (ver `DEPLOYMENT.md`, «Creación del administrador inicial»).
-2. Crea un widget en el panel de Cloudflare (Turnstile) y copia la **Secret Key** en `TURNSTILE_SECRET_KEY`. Es privada: solo debe existir en el backend. La Site Key (pública) va en el `.env` del Frontend (`VITE_TURNSTILE_SITE_KEY`).
-3. `TURNSTILE_EXPECTED_HOSTNAME` (opcional, recomendado en producción): hostname del frontend, sin protocolo ni puerto. Si se define, se rechazan los tokens emitidos para otro hostname. Debe coincidir con el dominio desde el que el navegador carga la app (no con el del backend). En local, `localhost`.
-4. `TURNSTILE_EXPECTED_ACTION` (opcional): por defecto `login`, la acción que fija el widget.
-5. `POST /api/auth/login` exige `turnstileToken`. El backend lo verifica contra `https://challenges.cloudflare.com/turnstile/v0/siteverify` (timeout de 5 s) **antes** de consultar las credenciales. Si falta la Secret Key, el token es inválido/expirado/reutilizado o Cloudflare no responde, el acceso se deniega. No existe modo simulado.
-6. Las cuentas de profesores y estudiantes creadas con contraseñas temporales quedan marcadas para cambio obligatorio. El backend limita esas sesiones a las rutas permitidas para completar el cambio.
-7. Cada token solo puede validarse una vez; lo garantiza Cloudflare, por lo que no hay estado en memoria y el backend puede ejecutarse en varias instancias.
-8. Si el backend está detrás de un proxy, configura `trust proxy` en Express para que `remoteip` sea la IP real del cliente; si no, Cloudflare recibirá la del proxy (el parámetro es opcional y no afecta a la validez del token).
+Guards globales (límite de solicitudes → JWT → roles, **denegar por defecto**), validación estricta de DTO, bcrypt, Turnstile, CORS con lista blanca, cabeceras de seguridad, TLS verificado hacia PostgreSQL y auditoría de accesos. Detalle y recomendaciones en la [sección 11 del README principal](../README.md#11-seguridad).

@@ -1,72 +1,92 @@
 # Test Físicos · Frontend
 
-Panel del profesor para el **Sistema de Seguimiento de Test Físicos** (Rockport / Cooper).
-React 19 + Vite + TypeScript + Tailwind CSS 4 + Recharts + Lucide + Axios + React Router.
+Interfaz web del **Sistema de Seguimiento de Test Físicos**: **React 19 + Vite + TypeScript + Tailwind CSS 4**, con React Router, Axios, Recharts y lucide-react.
+
+> La guía completa (instalación, Docker, despliegue, seguridad) está en el [README principal](../README.md). Este archivo resume lo propio del frontend.
+
+## Requisitos
+
+- Node.js **≥ 20.19.0** (`engines` de `package.json`; con Node 22.12+ cumples también el requisito del backend).
+- El backend en ejecución (por defecto `http://localhost:3000`).
+- Una **Site Key** pública de Cloudflare Turnstile.
 
 ## Puesta en marcha
 
+Ejecuta todo desde la carpeta `Frontend/`.
+
 ```bash
-cd frontend
-cp .env.example .env      # VITE_API_URL=http://localhost:3000/api · VITE_TURNSTILE_SITE_KEY=<Site Key pública de Cloudflare Turnstile>
-npm install
-npm run dev               # http://localhost:5173
-npm run build             # build de producción (tsc + vite)
+cp .env.example .env     # completa VITE_API_URL y VITE_TURNSTILE_SITE_KEY
+npm ci
+npm run dev              # http://localhost:5173
 ```
 
-El backend NestJS debe estar corriendo (`npm run start:dev`, puerto 3000 por defecto). CORS ya está habilitado en `main.ts`.
+## Variables de entorno
 
-## Estructura
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `VITE_API_URL` | Opcional en desarrollo (por defecto `http://localhost:3000/api`); **sin valor por defecto en producción** | URL base de la API, **incluyendo `/api`**. Pública |
+| `VITE_TURNSTILE_SITE_KEY` | Sí | Site Key **pública** de Turnstile. Sin ella no se puede iniciar sesión |
 
-```
-src/
-├─ services/      api.ts (Axios + interceptor JWT) y un servicio por módulo
-├─ context/       AuthContext (sesión) y ToastContext (notificaciones)
-├─ hooks/         useCursos, usePersistedState
-├─ components/
-│  ├─ layout/     Sidebar colapsable (escritorio) + drawer hamburguesa (móvil), AppLayout
-│  ├─ ui/         Button, Field, Modal, ConfirmDialog, StatCard, Feedback, ChartTooltip
-│  ├─ cursos/ estudiantes/
-├─ pages/         Login, Dashboard, Cursos, Estudiantes, TomasTest, Estadisticas
-├─ utils/         jwt, format, valoracion, storage
-└─ types/
-```
+Las variables `VITE_*` se incrustan **al compilar** y quedan visibles en el navegador: nunca pongas secretos aquí. La **Secret Key** de Turnstile pertenece solo al backend. Si cambias una variable, recompila o reconstruye la imagen.
 
-## Paleta
+## Scripts
 
-Tomada de la imagen “Tonos neutros del color principal”: escala `brand-*` (violeta oscuro neutro, `#301f4b` en 900) y acento `accent-*` (violeta vivo `#5b14f0`). Se define en `src/index.css` dentro de `@theme`; cambiar esos valores re-colorea toda la app.
-
-## Cómo se conecta con el backend
-
-| Módulo | Endpoints usados |
+| Comando | Descripción |
 |---|---|
-| Login | `POST /auth/login` (el `id` del profesor se lee del claim `sub` del JWT) |
-| Cursos | `GET /cursos/profesor/:id`, `POST /cursos`, `PATCH /cursos/:id`, `DELETE /cursos/:id` (baja lógica) |
-| Estudiantes | `GET /estudiantes/curso/:cursoId`, `POST`, `PATCH /:id`, `DELETE /:id` (baja lógica) |
-| Sesiones | `GET /sala-test/curso/:cursoId`, `POST /sala-test` |
-| Estadísticas | `GET /estadisticas/curso/:salaId`, `GET /estadisticas/curso/:salaId/pdf` (Blob) |
+| `npm run dev` | Servidor de desarrollo de Vite (puerto 5173) |
+| `npm run typecheck` | `tsc -p tsconfig.app.json --noEmit` |
+| `npm run build` | `tsc -b && vite build` → genera `dist/` |
+| `npm run preview` | Sirve `dist/` localmente (puerto 4173 por defecto) |
 
-El interceptor de `src/services/api.ts` agrega `Authorization: Bearer <token>` a toda petición salvo login/registro, y cierra sesión automáticamente ante un 401.
+No hay pruebas ni lint definidos en este paquete.
 
-## ⚠️ Lo que falta o no coincide en el backend
+## Rutas por rol
 
-Estos puntos están en el código del zip y afectan al frontend; no los modifiqué porque pediste solo el front.
+| Rol | Rutas |
+|---|---|
+| Público | `/login` |
+| Cualquier sesión | `/cambiar-password` (obligatoria tras un restablecimiento por el administrador) |
+| ADMIN | `/admin`, `/admin/profesores`, `/admin/logs`, `/cursos`, `/estudiantes`, `/estadisticas` |
+| PROFESOR | `/dashboard`, `/cursos`, `/estudiantes`, `/estadisticas`, `/tests`, `/tests/cooper/:salaId` |
+| ESTUDIANTE | `/consultas` |
 
-1. **Registrar pruebas no tiene endpoint.** `ParticipacionesService.registrarPrueba()` existe, pero `ParticipacionesTestController` está vacío. El front espera:
-   - `POST /api/participaciones-test` con `{ salaId, estudianteId, tipoPrueba, tiempoSegundos?, distanciaMetros?, frecuenciaCardiacaFinal? }` → devuelve la participación con `vo2MaxCalculado` y `valoracion`.
-   - `GET /api/participaciones-test/sala/:salaId` (opcional, para precargar resultados).
-   ```ts
-   @Controller('participaciones-test')
-   export class ParticipacionesTestController {
-     constructor(private readonly s: ParticipacionesService) {}
-     @Post() registrar(@Body() body: any) { return this.s.registrarPrueba(body); }
-     @Get('sala/:salaId') porSala(@Param('salaId') id: string) { return this.s.obtenerPorSala(+id); }
-   }
-   ```
-2. **Ruta del PDF.** `EstadisticasService.generarReportePdfCurso()` existe, pero `EstadisticasController` solo expone `GET curso/:salaId`. Falta `GET curso/:salaId/pdf` que responda el `Buffer` con `Content-Type: application/pdf`.
-3. **Tipos de test.** `TipoTestService` devuelve texto, no datos. El front usa un catálogo local (Rockport id 1, Cooper id 2) en `src/services/tests.service.ts`; ajusta los IDs a los de tu tabla `tipos_test`.
-4. **Nombres de campos de estudiante.** El controller recibe `apellido`/`peso` pero la entidad guarda `apellidos`/`pesoKg`. El front envía ambos nombres; unifícalos en el backend.
-5. **`@JoinColumn({ name: 'cursoId ' })`** (con espacio al final) en `Estudiante` y `SalaTest`, y `'estudianteId '` en `ParticipacionesTest`: la relación no queda enlazada. Por eso el front cuenta estudiantes con `GET /estudiantes/curso/:id` y no con `curso.estudiantes`.
-6. **Entidad `ParticipacionesTest`:** `frecuenciaCariacaFinal` (typo), sin columna `estudianteId` y `vo2MaxCalculado` como `varchar`. El front normaliza ambos nombres y convierte a número.
-7. **Sesiones cerradas.** `PATCH /sala-test/:id/cerrar` las oculta de los listados, por eso el front no ofrece “finalizar” (perderías acceso a sus estadísticas).
-8. **Sin guards.** `JwtAuthGuard` existe pero no está aplicado a ningún controller; el front ya envía el token para cuando lo actives.
-9. Un mismo estudiante puede registrarse varias veces en una sesión (no hay `upsert`); el front bloquea la fila tras el primer registro.
+La protección por rol en el frontend es solo de experiencia de usuario; la seguridad real la aplica el backend con `@Roles`.
+
+## Conexión con el backend
+
+`src/services/api.ts` crea la instancia de Axios (timeout 20 s), añade `Authorization: Bearer <token>` y, ante un `401` en una ruta protegida, borra la sesión y redirige al login. El token se guarda en `localStorage`.
+
+| Servicio | Endpoints que usa |
+|---|---|
+| `auth.service` | `POST /auth/login`, `POST /auth/cambiar-password`, `POST /auth/logout` |
+| `admin.service` | `GET/POST /profesores`, `PATCH/DELETE /profesores/:id`, `PATCH /profesores/:id/desbloquear`, `POST /recuperacion/profesores/:id/restablecer`, `GET /auth/logs-acceso`, `GET /estadisticas/generales` |
+| `cursos.service` | `GET /cursos` (ADMIN) o `GET /cursos/profesor/:id` (PROFESOR), `POST /cursos`, `PATCH/DELETE /cursos/:id` |
+| `estudiantes.service` | `GET /estudiantes/curso/:cursoId`, `POST /estudiantes`, `PATCH/DELETE /estudiantes/:id`, `GET /insignias/estudiante/:id`, rutas `/auth/cuenta-estudiante…` |
+| `tests.service` | `GET /tipo-test`, `GET /sala-test/curso/:cursoId`, `GET /sala-test/:id`, `POST /sala-test`, `PATCH /sala-test/:id/cerrar`, `GET /participaciones-test/sala/:salaId`, `POST /participaciones-test` |
+| `estadisticas.service` | `GET /estadisticas/curso/:salaId` y `/pdf` |
+| `consultas.service` | `GET /consultas/mis-calificaciones`, `GET /consultas/mi-reporte-pdf` |
+
+## Docker, Nginx y Vercel
+
+- **`Dockerfile`**: compila con Vite (recibe `VITE_API_URL` y `VITE_TURNSTILE_SITE_KEY` como argumentos de construcción) y sirve `dist/` con `nginx:alpine` en el puerto 80. `.dockerignore` excluye `.env`, así que **Docker no lee `Frontend/.env`**: las variables se pasan desde el `.env` de la raíz mediante `docker-compose.yml` (se publica en <http://localhost:8080>).
+- **`nginx.conf`**: fallback a `index.html` para la SPA y caché de estáticos.
+- **`vercel.json`**: framework `vite`, `npm ci`, `npm run build`, salida `dist`, *rewrite* SPA y cabeceras de seguridad. Su CSP está en modo `Report-Only` y su `connect-src` solo permite `'self'`, `https://*.onrender.com` y `https://challenges.cloudflare.com`; si tu backend usa otro dominio, añádelo antes de volverla obligatoria.
+
+Pasos de despliegue detallados: [sección 10 del README principal](../README.md#10-despliegue-en-producción).
+
+## Estructura de `src/`
+
+```text
+src/
+├── App.tsx, main.tsx     # rutas protegidas por rol y punto de entrada
+├── pages/                # pantallas (y pages/admin/)
+├── components/           # ui/, layout/, auth/ (Turnstile), cursos/, estudiantes/, insignias/, admin/
+├── services/             # api.ts (Axios) y un servicio por módulo
+├── context/              # AuthContext, ToastContext
+├── hooks/  utils/  config/  types/
+└── index.css             # Tailwind y tema (@theme)
+```
+
+## Paleta y estilos
+
+Tailwind 4 con la paleta definida en `src/index.css` dentro de `@theme` (escala `brand-*` y acento `accent-*`); cambiar esos valores recolorea toda la aplicación. La tipografía se carga desde Google Fonts (`Plus Jakarta Sans`).
